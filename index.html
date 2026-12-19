@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>المدرس الذكي | تطوير Developer Yassin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg-app: #f1f5f9;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+        }
+        body.dark-ui {
+            --bg-app: #0b1120;
+            --bg-card: #111827;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg-app);
+            color: var(--text-main);
+            transition: background 0.25s ease, color 0.25s ease;
+            overflow-x: hidden;
+        }
+        .surface-card {
+            background: var(--bg-card);
+            border-color: var(--border-color);
+        }
+
+        /* أشكال السبورات الثلاثة (إطار ألومنيوم ورف أقلام واقعي) */
+        .board-white {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            color: #0f172a;
+            border: 10px solid #cbd5e1;
+            box-shadow: inset 0 0 28px rgba(15, 23, 42, 0.06), 0 18px 40px rgba(15, 23, 42, 0.14);
+        }
+        .board-green {
+            background: radial-gradient(circle at top, #1f5c3d, #133b27);
+            color: #f8fafc;
+            border: 10px solid #78350f;
+            box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.45), 0 18px 40px rgba(15, 23, 42, 0.22);
+        }
+        .board-smart {
+            background: radial-gradient(circle at top right, #1e1b4b, #090d16 70%);
+            color: #e0f2fe;
+            border: 10px solid #1e293b;
+            box-shadow: inset 0 0 40px rgba(56, 189, 248, 0.16), 0 18px 45px rgba(2, 6, 23, 0.45);
+        }
+        .board-tray {
+            position: relative;
+            background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+            border-radius: 16px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 6px 14px rgba(15, 23, 42, 0.12);
+        }
+
+        /* ألوان قلم الكتابة حسب شكل السبورة */
+        .board-white .marker-text { color: #0f172a; }
+        .board-white .marker-accent { color: #1d4ed8; }
+        .board-green .marker-text { color: #fef9c3; text-shadow: 0 0 8px rgba(254, 240, 138, 0.25); }
+        .board-green .marker-accent { color: #86efac; }
+        .board-smart .marker-text { color: #f8fafc; text-shadow: 0 0 10px rgba(56, 189, 248, 0.45); }
+        .board-smart .marker-accent { color: #38bdf8; }
+
+        /* أستيكة المسح المتحركة */
+        .eraser-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 25;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .eraser-overlay.active { opacity: 1; }
+        .eraser-sponge {
+            position: absolute;
+            top: 24%;
+            width: 130px;
+            height: 64px;
+            border-radius: 16px;
+            background: linear-gradient(145deg, #334155, #0f172a);
+            border: 3px solid #94a3b8;
+            box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e2e8f0;
+            font-weight: 800;
+            font-size: 13px;
+            animation: eraseSweep 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+        }
+        @keyframes eraseSweep {
+            0% { right: -150px; transform: rotate(-6deg); }
+            50% { right: 45%; transform: rotate(4deg); }
+            100% { right: 105%; transform: rotate(-3deg); }
+        }
+
+        /* ورقة الامتحان وحركة الكاميرا */
+        .exam-paper {
+            background: repeating-linear-gradient(
+                to bottom,
+                #fffdf7 0px,
+                #fffdf7 35px,
+                #dbeafe 36px
+            );
+            color: #0f172a;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+            border: 1px solid #cbd5e1;
+            transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .exam-camera-name { transform: scale(1.04); }
+        .exam-camera-questions { transform: scale(1); }
+        .question-focus {
+            background: rgba(254, 249, 195, 0.85);
+            border-right: 4px solid #2563eb;
+            border-radius: 12px;
+            padding: 12px;
+            transition: all 0.3s ease;
+        }
+
+        /* مؤشر القلم */
+        .cursor-blink {
+            display: inline-block;
+            width: 3px;
+            height: 1.2em;
+            background: currentColor;
+            margin-right: 4px;
+            vertical-align: middle;
+            animation: blink 0.8s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* القلم الشيك المتحرك المرافق للكتابة */
+        .writing-pen {
+            position: absolute;
+            z-index: 24;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(-92%, -18%) rotate(16deg);
+            transition: top 0.08s linear, left 0.08s linear, opacity 0.2s ease;
+            filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.35));
+        }
+        .writing-pen.active {
+            opacity: 1;
+            animation: penScribble 0.24s ease-in-out infinite alternate;
+        }
+        @keyframes penScribble {
+            0% { transform: translate(-92%, -18%) rotate(14deg) scale(1); }
+            100% { transform: translate(-88%, -22%) rotate(20deg) scale(1.03); }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- ==================== شاشة تسجيل الدخول / إنشاء حساب ==================== -->
+    <div id="authScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="w-full max-w-md surface-card border rounded-3xl p-6 md:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white text-2xl font-black mb-3 shadow-lg">
+                    ي
+                </div>
+                <h1 class="text-2xl font-black">المدرس الذكي</h1>
+                <p class="text-xs text-slate-500 mt-1">تطوير: <span class="font-bold text-blue-600">Developer Yassin</span> • مناهج 2027</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-5">
+                <button id="tabLogin" onclick="switchAuthTab('login')" class="py-2 rounded-xl text-sm font-bold bg-white text-slate-900 shadow">تسجيل دخول</button>
+                <button id="tabRegister" onclick="switchAuthTab('register')" class="py-2 rounded-xl text-sm font-bold text-slate-500">إنشاء حساب</button>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div id="registerNameField" class="hidden">
+                    <label class="block text-xs font-bold mb-1">اسم الطالب الكامل</label>
+                    <input id="authName" type="text" placeholder="مثال: أحمد محمود" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">البريد الإلكتروني أو اسم المستخدم</label>
+                    <input id="authEmail" type="text" required placeholder="student@example.com" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">كلمة المرور</label>
+                    <input id="authPassword" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <p id="authError" class="text-xs text-rose-600 font-bold hidden"></p>
+                <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg transition">
+                    دخول إلى المدرس الذكي
+                </button>
+            </form>
+            <button type="button" onclick="showGuestNameBox()" class="w-full mt-3 py-3 rounded-2xl bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs font-extrabold shadow-md transition flex items-center justify-center gap-2">
+                <span>🎓</span>
+                <span>دخول كضيف — ابدأ فوراً بدون حساب</span>
+            </button>
+            <div id="guestNameBox" class="hidden mt-3 p-3 rounded-2xl bg-slate-100 border border-slate-300 space-y-2">
+                <label class="block text-xs font-bold text-slate-700">اكتب اسمك عشان المدرس يناديك بيه:</label>
+                <div class="flex gap-2">
+                    <input id="guestNameInput" type="text" placeholder="مثال: ياسين" onkeydown="if(event.key==='Enter'){event.preventDefault();loginAsGuest();}" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <button type="button" onclick="loginAsGuest()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">دخول</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== التطبيق الرئيسي ==================== -->
+    <div id="mainApp" class="hidden max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+        <!-- الشريط العلوي -->
+        <header class="surface-card border rounded-3xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow">
+                    ي
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-lg sm:text-xl font-black">المدرس الذكي</h1>
+                        <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">تطوير Developer Yassin</span>
+                    </div>
+                    <p id="activeTeacherBadge" class="text-xs text-slate-500 font-semibold">المدرس: الأستاذ مروان رمضان • مناهج 2027</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">
+                    <span>🏆</span>
+                    <span id="pointsDisplay">0 نقطة</span>
+                    <span id="badgeDisplay" class="px-2 py-0.5 rounded-full bg-amber-200/70 text-[10px]">مبتدئ</span>
+                </div>
+                <button onclick="openApiKeyPrompt()" class="px-3 py-2 rounded-2xl border border-slate-200 text-xs font-bold hover:bg-slate-100 transition" title="إعداد مفتاح Gemini API">
+                    🔑 API
+                </button>
+                <button onclick="toggleDarkUI()" class="px-3 py-2 rounded-2xl border border-slate-200 text-xs font-bold hover:bg-slate-100 transition" title="تبديل الثيم">
+                    🌙/☀️
+                </button>
+                <button onclick="openQuizPaper()" class="px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">
+                    📝 امتحان 20 سؤال
+                </button>
+                <button onclick="logoutUser()" class="px-3 py-2 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100 transition">
+                    خروج
+                </button>
+            </div>
+        </header>
+
+        <!-- لوحة اختيار الصف والمادة والدرس -->
+        <section class="surface-card border rounded-3xl p-4 sm:p-5 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">الصف الدراسي (2027)</label>
+                    <select id="gradeSelect" onchange="syncTeacherBadge()" class="w-full rounded-2xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 bg-white">
+                        <option value="الأول الابتدائي">الأول الابتدائي</option>
+                        <option value="الثاني الابتدائي">الثاني الابتدائي</option>
+                        <option value="الثالث الابتدائي">الثالث الابتدائي</option>
+                        <option value="الرابع الابتدائي">الرابع الابتدائي</option>
+                        <option value="الخامس الابتدائي">الخامس الابتدائي</option>
+                        <option value="السادس الابتدائي">السادس الابتدائي</option>
+                        <option value="الأول الإعدادي">الأول الإعدادي</option>
+                        <option value="الثاني الإعدادي">الثاني الإعدادي</option>
+                        <option value="الثالث الإعدادي" selected>الثالث الإعدادي</option>
+                        <option value="الأول الثانوي">الأول الثانوي</option>
+                        <option value="الثاني الثانوي">الثاني الثانوي</option>
+                        <option value="الثالث الثانوي">الثالث الثانوي</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">المادة / المسار</label>
+                    <select id="subjectSelect" onchange="onSubjectChange()" class="w-full rounded-2xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 bg-white">
+                        <option value="اللغة العربية" selected>اللغة العربية (مروان رمضان)</option>
+                        <option value="العلوم">العلوم (علي محمد)</option>
+                        <option value="الرياضيات">الرياضيات (طارق)</option>
+                        <option value="اللغة الإنجليزية">اللغة الإنجليزية (البشمترجم أحمد)</option>
+                        <option value="الدراسات الاجتماعية">الدراسات الاجتماعية (علاء سعيد)</option>
+                        <option value="التكنولوجيا والبرمجة">التكنولوجيا والبرمجة (Developer Yassin)</option>
+                    </select>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-bold text-slate-500 mb-1">اسم الدرس أو الكورس</label>
+                    <input id="lessonInput" type="text" value="أسلوب النداء وأنواع المنادى" placeholder="اكتب اسم الدرس أو كورس البرمجة..." class="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 bg-white" />
+                </div>
+
+                <div class="flex items-end">
+                    <button id="startLessonBtn" onclick="startAILesson()" class="w-full py-2.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow-lg transition">
+                        🚀 ابدأ الشرح على السبورة
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- شبكة المحتوى الرئيسية -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+            <!-- العمود الأيسر/الرئيسي: السبورة + أدواتها + لوح التكنولوجيا الثابت -->
+            <div class="xl:col-span-8 space-y-4">
+
+                <!-- شريط أدوات السبورة -->
+                <div class="surface-card border rounded-3xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button onclick="setBoardTheme('white')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-900">⬜ بيضاء</button>
+                        <button onclick="setBoardTheme('green')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-emerald-800 bg-emerald-900 text-white">🟩 خضراء</button>
+                        <button onclick="setBoardTheme('smart')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-indigo-700 bg-slate-950 text-sky-300">🌌 ذكية</button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="pauseBtn" onclick="togglePauseLesson()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white">⏸️ إيقاف مؤقت</button>
+                        <button id="ttsBtn" onclick="toggleTTS()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white">🎙️ الصوت: يعمل</button>
+                        <button onclick="toggleDrawMode()" id="drawModeBtn" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-200 text-slate-800">✏️ قلم حر</button>
+                        <button onclick="clearDrawCanvas()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">🧹 مسح الرسم</button>
+                        <button onclick="exportBoardImage()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-cyan-600 text-white">💾 صورة</button>
+                        <button onclick="exportBoardPDF()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-purple-600 text-white">📄 PDF</button>
+                        <button onclick="shareLessonLink()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-teal-600 text-white">📤 مشاركة</button>
+                    </div>
+                </div>
+
+                <!-- السبورة التفاعلية -->
+                <div id="boardContainer" class="board-white relative rounded-[28px] min-h-[470px] p-6 sm:p-8 overflow-hidden flex flex-col justify-between">
+                    <!-- أستيكة المسح -->
+                    <div id="eraserOverlay" class="eraser-overlay">
+                        <div class="eraser-sponge">أستيكة</div>
+                    </div>
+
+                    <!-- القلم الشيك المتحرك المرافق للكتابة -->
+                    <div id="writingPen" class="writing-pen" aria-hidden="true">
+                        <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+                            <path d="M46 6L58 18L24 52L9 55L12 40L46 6Z" fill="#2563eb" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+                            <path d="M40 12L52 24" stroke="#93c5fd" stroke-width="4" stroke-linecap="round"/>
+                            <path d="M9 55L19 53L11 45L9 55Z" fill="#fbbf24" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+                            <circle cx="48" cy="16" r="3" fill="#e0f2fe"/>
+                        </svg>
+                    </div>
+
+                    <!-- طبقة الرسم الحر -->
+                    <canvas id="drawCanvas" class="absolute inset-0 w-full h-full z-20 pointer-events-none"></canvas>
+
+                    <!-- رأس السبورة -->
+                    <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-current/15">
+                        <div>
+                            <span id="boardMeta" class="text-xs font-bold opacity-75">الثالث الإعدادي • اللغة العربية</span>
+                            <h2 id="boardTitle" class="text-xl sm:text-2xl font-black marker-accent">أسلوب النداء وأنواع المنادى</h2>
+                        </div>
+                        <div class="text-left">
+                            <span id="stepCounter" class="text-xs font-extrabold px-3 py-1 rounded-full bg-black/10">جزء 1 / 1</span>
+                            <p id="audioStatusText" class="text-[11px] opacity-75 mt-1">جاهز للشرح</p>
+                        </div>
+                    </div>
+
+                    <!-- تحية المدرس الترحيبية داخل السبورة -->
+                    <div id="welcomeGreetingBanner" class="relative z-10 mt-4 rounded-2xl bg-blue-600/10 border border-blue-500/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-xl">👋</span>
+                            <div>
+                                <p id="greetingTitle" class="text-sm font-black marker-accent">أهلاً بك يا بطل في حصتك الذكية!</p>
+                                <p id="greetingSubtitle" class="text-xs opacity-80 font-semibold">معك الأستاذ مروان رمضان — تطوير Developer Yassin. جاهز نبدأ؟</p>
+                            </div>
+                        </div>
+                        <button onclick="dismissGreeting()" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/15">حسناً</button>
+                    </div>
+
+                    <!-- محتوى الكتابة على السبورة -->
+                    <div class="relative z-10 my-5 flex-1">
+                        <h3 id="stepHeading" class="text-lg sm:text-xl font-black marker-accent mb-3"></h3>
+                        <div id="stepContentWrap" class="relative">
+                            <span id="stepContent" class="text-base sm:text-lg leading-10 font-bold marker-text whitespace-pre-wrap break-words"></span>
+                            <span id="writingCursor" class="cursor-blink hidden"></span>
+                        </div>
+
+                        <!-- شكل تفاعلي ختامي يظهر بعد انتهاء الشرح -->
+                        <div id="lessonFinaleCard" class="hidden mt-5 rounded-2xl border border-emerald-400/50 bg-emerald-500/15 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p id="finaleTitle" class="text-sm sm:text-base font-black marker-accent">🎉 عاش يا بطل! خلّصنا شرح الدرس بالكامل</p>
+                                <p id="finaleQuote" class="text-xs sm:text-sm font-bold opacity-90 mt-1"></p>
+                            </div>
+                            <button onclick="openQuizPaper()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow">
+                                📝 ادخل امتحان 20 سؤال
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- رف الأقلام السفلي -->
+                    <div class="board-tray relative z-10 mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-9 h-2.5 rounded-full bg-slate-900 shadow"></span>
+                            <span class="inline-block w-9 h-2.5 rounded-full bg-blue-600 shadow"></span>
+                            <span class="inline-block w-9 h-2.5 rounded-full bg-rose-500 shadow"></span>
+                            <span id="boardTeacherCredit" class="mr-2">يشرحه: الأستاذ مروان رمضان</span>
+                        </div>
+                        <span>تطوير: Developer Yassin</span>
+                    </div>
+                </div>
+
+                <!-- لوح التكنولوجيا والبرمجة الثابت (يظهر لمواد التكنولوجيا والبرمجة) -->
+                <div id="techStudioPanel" class="hidden surface-card border rounded-3xl overflow-hidden shadow-lg">
+                    <div class="bg-slate-900 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <span class="text-xs font-black tracking-wide mr-2">Developer Yassin Studio — لوح ثابت للشرح العملي</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="switchTechTab('code')" id="techTabCode" class="px-3 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white">الكود</button>
+                            <button onclick="switchTechTab('preview')" id="techTabPreview" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">المعاينة</button>
+                            <button onclick="switchTechTab('arch')" id="techTabArch" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">المخطط</button>
+                        </div>
+                    </div>
+                    <div id="techCodeView" class="bg-slate-950 text-emerald-300 p-5 font-mono text-xs sm:text-sm overflow-x-auto leading-7" dir="ltr">
+// Developer Yassin - Web & App Architecture
+function buildSmartApp(stack = ["HTML", "CSS", "JS", "API"]) {
+  return {
+    developer: "Developer Yassin",
+    modules: stack,
+    status: "Ready for Production"
+  };
+}
+                    </div>
+                    <div id="techPreviewView" class="hidden p-5 bg-white text-slate-900">
+                        <div class="rounded-2xl border border-slate-200 p-4 bg-gradient-to-l from-blue-50 to-indigo-50">
+                            <h4 class="font-black text-base text-blue-900">معاينة حية لمشروع Developer Yassin</h4>
+                            <p class="text-xs text-slate-600 mt-1">واجهة متجاوبة + ربط API + نظام اختبارات وتقدم.</p>
+                        </div>
+                    </div>
+                    <div id="techArchView" class="hidden p-5 bg-slate-900 text-sky-200 flex justify-center">
+                        <svg viewBox="0 0 640 170" class="w-full max-w-2xl">
+                            <rect x="20" y="35" width="160" height="95" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+                            <text x="100" y="78" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">UI / Client</text>
+                            <text x="100" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">Web & Mobile</text>
+                            <line x1="180" y1="82" x2="240" y2="82" stroke="#38bdf8" stroke-width="3" />
+                            <rect x="240" y="35" width="160" height="95" rx="14" fill="#1e293b" stroke="#818cf8" stroke-width="2" />
+                            <text x="320" y="78" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">API & AI Engine</text>
+                            <text x="320" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">Gemini TTS + Search</text>
+                            <line x1="400" y1="82" x2="460" y2="82" stroke="#38bdf8" stroke-width="3" />
+                            <rect x="460" y="35" width="160" height="95" rx="14" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+                            <text x="540" y="78" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">Storage & Progress</text>
+                            <text x="540" y="102" text-anchor="middle" fill="#94a3b8" font-size="11">History & Badges</text>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- العمود الأيمن: الشات المباشر مع المدرس + تتبع التقدم والسجل -->
+            <div class="xl:col-span-4 space-y-4">
+
+                <!-- شات المدرس -->
+                <div class="surface-card border rounded-3xl p-4 shadow-sm flex flex-col h-[410px]">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                        <div class="flex items-center gap-2.5">
+                            <div id="chatAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-black text-sm">م</div>
+                            <div>
+                                <h3 id="chatTeacherName" class="text-sm font-black">الأستاذ مروان رمضان</h3>
+                                <p class="text-[11px] text-emerald-600 font-bold">متصل • اسألني وسط الشرح</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="chatMessages" class="flex-1 overflow-y-auto py-3 space-y-2.5 text-xs sm:text-sm">
+                        <div class="bg-blue-50 text-slate-800 rounded-2xl p-3 font-semibold">
+                            أهلاً بك يا بطل! أنا مدرسك في هذا القسم (تطوير Developer Yassin). اسألني أي سؤال أو اكتب "اشرح لي درس..." لأبدأ شرحه على السبورة مباشرة.
+                        </div>
+                    </div>
+
+                    <form onsubmit="sendChatMessage(event)" class="pt-2 flex gap-2">
+                        <input id="chatInput" type="text" placeholder="اسأل المدرس أو اطلب شرح درس..." class="flex-1 rounded-2xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm text-slate-900 bg-white" />
+                        <button type="submit" class="px-4 py-2 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">إرسال</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ورقة الامتحان الكاملة (20 سؤالاً) بحركة الكاميرا ==================== -->
+    <div id="quizModal" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md overflow-y-auto p-4 sm:p-8">
+        <div class="max-w-4xl mx-auto space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white px-5 py-3 rounded-2xl border border-slate-700">
+                <div>
+                    <h3 class="font-black text-base">ورقة امتحان شاملة (20 سؤال اختيار من متعدد)</h3>
+                    <p id="quizCameraStatus" class="text-xs text-sky-300">الكاميرا تتجه إلى خانة اسم الطالب...</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="focusExamQuestions()" class="px-3 py-1.5 rounded-xl bg-sky-600 text-xs font-bold">الانتقال للأسئلة</button>
+                    <button onclick="submitQuizPaper()" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-xs font-extrabold">تسليم وتصحيح</button>
+                    <button onclick="closeQuizPaper()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-xs font-bold">إغلاق</button>
+                </div>
+            </div>
+
+            <div id="examPaper" class="exam-paper exam-camera-name rounded-3xl p-6 sm:p-10 space-y-6">
+                <div class="border-b-2 border-slate-800 pb-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-bold text-slate-600">جمهورية مصر العربية • مناهج 2027</p>
+                        <h2 id="examSubjectTitle" class="text-2xl font-black text-slate-900">امتحان اللغة العربية</h2>
+                    </div>
+                    <div class="text-left text-xs font-bold text-slate-700">
+                        <p>الدرجة: <span id="examScoreBadge">لم يُصحح بعد</span></p>
+                        <p>تطوير: Developer Yassin</p>
+                    </div>
+                </div>
+
+                <!-- خانة اسم الطالب التي تركز عليها الكاميرا أولاً -->
+                <div id="examNameBox" class="p-4 rounded-2xl bg-amber-100/90 border-2 border-amber-500 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <label class="font-black text-sm text-slate-900 whitespace-nowrap">اسم الطالب:</label>
+                    <input id="examStudentName" type="text" placeholder="اكتب اسمك هنا ثم اضغط Enter للانتقال للأسئلة..." onkeydown="if(event.key==='Enter'){event.preventDefault();focusExamQuestions();}" class="flex-1 rounded-xl border border-slate-400 px-4 py-2 text-sm font-bold bg-white text-slate-900" />
+                    <button onclick="focusExamQuestions()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">تأكيد الاسم</button>
+                </div>
+
+                <div id="examQuestionsContainer" class="space-y-5"></div>
+
+                <!-- تقرير التصحيح المفصل للأخطاء -->
+                <div id="examCorrectionReport" class="hidden mt-6 rounded-2xl border-2 border-slate-800 bg-white/95 p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                        <h3 class="text-lg font-black text-slate-900">📋 تقرير التصحيح ومعرفة أخطائك</h3>
+                        <span id="examErrorsSummary" class="text-xs font-extrabold px-3 py-1 rounded-full bg-rose-100 text-rose-700"></span>
+                    </div>
+                    <div id="examMistakesList" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- رسالة تنبيه أنيقة بدلاً من alert -->
+    <div id="toastBox" class="fixed bottom-5 left-5 z-[60] hidden bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold border border-slate-700"></div>
+
+    <script>
+        /* =====================================================================
+           >>> إدارة مفتاح Gemini API بأمان (بدون وضعه في الكود المرفوع لـ GitHub) <<<
+           يُحفظ المفتاح محلياً في متصفح المستخدم (localStorage) فقط.
+           ===================================================================== */
+        const AI_API_KEY_STORAGE_KEY = 'smartTeacherGeminiKey_v1';
+        let AI_API_KEY = localStorage.getItem(AI_API_KEY_STORAGE_KEY) || '';
+        const AI_MODEL = 'gemini-3-flash-preview';
+        const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+        const TTS_VOICES = ['Aoede', 'Charon', 'Puck', 'Kore', 'Fenrir'];
+        let ttsVoiceIndex = 0;
+
+        /* متغيرات حالة التطبيق والصوت (مضمونة التهيئة في أي متصفح) */
+        let authMode = 'login';
+        let currentUser = null;
+        let userProgress = (() => {
+            try {
+                const raw = JSON.parse(localStorage.getItem('smartTeacherProgress_v1') || 'null');
+                return {
+                    points: Number(raw?.points) || 0,
+                    history: Array.isArray(raw?.history) ? raw.history : []
+                };
+            } catch {
+                return { points: 0, history: [] };
+            }
+        })();
+        const SUBJECT_TEACHERS = {
+            'اللغة العربية': 'الأستاذ مروان رمضان',
+            'العلوم': 'الأستاذ علي محمد',
+            'الرياضيات': 'الأستاذ طارق',
+            'اللغة الإنجليزية': 'البشمترجم أحمد',
+            'الدراسات الاجتماعية': 'الأستاذ علاء سعيد',
+            'التكنولوجيا والبرمجة': 'Developer Yassin'
+        };
+        let lessonSteps = [];
+        let currentStepIndex = 0;
+        let isPlayingLesson = false;
+        let isPaused = false;
+        let ttsEnabled = true;
+        let audioSessionId = 0;
+        let typingTimer = null;
+        let waitTimer = null;
+        let currentAudio = null;
+        const audioPrefetchCache = new Map();
+        let currentQuizQuestions = [];
+        let drawMode = false;
+        let isDrawing = false;
+        let cachedArabicVoices = [];
+
+        function refreshArabicVoices() {
+            if (!('speechSynthesis' in window) || !window.speechSynthesis) return [];
+            try {
+                const voices = window.speechSynthesis.getVoices() || [];
+                const ar = voices.filter(v =>
+                    /^(ar|ara)([-_]|$)/i.test(v.lang || '') ||
+                    /arabic|egypt|cairo|saudi|مصر|عربي/i.test(v.name || '')
+                );
+                cachedArabicVoices = ar;
+                return ar;
+            } catch {
+                return [];
+            }
+        }
+
+        function pickBestArabicVoice() {
+            const list = refreshArabicVoices();
+            if (!list.length) return null;
+            return (
+                list.find(v => /ar[-_]EG/i.test(v.lang || '') && /(female|hoda|salma|tarik|nahed|مصر|عربي)/i.test(v.name || '')) ||
+                list.find(v => /ar[-_]EG/i.test(v.lang || '')) ||
+                list.find(v => /ar[-_]SA/i.test(v.lang || '')) ||
+                list.find(v => /^ar([-_]|$)/i.test(v.lang || '')) ||
+                list.find(v => /arabic|egypt|cairo|مصر|عربي/i.test(v.name || '')) ||
+                null
+            );
+        }
+
+        function pcm16ToWavBlobUrl(base64Pcm, sampleRate = 24000) {
+            const binary = atob(base64Pcm);
+            const pcmBytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) pcmBytes[i] = binary.charCodeAt(i);
+
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+            const blockAlign = numChannels * (bitsPerSample / 8);
+            const buffer = new ArrayBuffer(44 + pcmBytes.length);
+            const view = new DataView(buffer);
+
+            const writeStr = (offset, str) => {
+                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+            };
+
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + pcmBytes.length, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeStr(36, 'data');
+            view.setUint32(40, pcmBytes.length, true);
+            new Uint8Array(buffer, 44).set(pcmBytes);
+
+            const blob = new Blob([buffer], { type: 'audio/wav' });
+            return URL.createObjectURL(blob);
+        }
+
+        function speakArabicProxyAudio(text, onStart, onEnd, mySession) {
+            const cleanText = (sanitizeArabicForSpeech(text) || '').slice(0, 200);
+            const estMs = Math.max(4200, cleanText.length * 105);
+            const statusEl = document.getElementById('audioStatusText');
+            if (statusEl) {
+                statusEl.textContent = 'الصوت البشري (Gemini TTS) يتطلب مفتاح API صالح أو اتصالاً بالخدمة';
+            }
+            onStart(estMs);
+            waitTimer = setTimeout(() => {
+                if (mySession === audioSessionId && !isPaused) onEnd();
+            }, estMs);
+        }
+
+        function unlockSpeechSynthesis() {
+            // لا نفعّل صوت المتصفح الضعيف لتجنب استبدال صوت Gemini البشري
+        }
+
+        function getApiKey() {
+            if (AI_API_KEY) return AI_API_KEY;
+            const saved = localStorage.getItem(AI_API_KEY_STORAGE_KEY) || '';
+            AI_API_KEY = saved.trim();
+            return AI_API_KEY;
+        }
+
+        function setApiKey(newKey) {
+            AI_API_KEY = String(newKey || '').trim();
+            if (AI_API_KEY) {
+                localStorage.setItem(AI_API_KEY_STORAGE_KEY, AI_API_KEY);
+            } else {
+                localStorage.removeItem(AI_API_KEY_STORAGE_KEY);
+            }
+        }
+
+        function openApiKeyPrompt() {
+            const existing = document.getElementById('apiKeyModal');
+            if (existing) existing.remove();
+
+            const modal = document.createElement('div');
+            modal.id = 'apiKeyModal';
+            modal.className = 'fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4';
+            modal.innerHTML = `
+                <div class="w-full max-w-md surface-card border rounded-3xl p-6 shadow-2xl space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-black">🔑 إعداد مفتاح Gemini API</h3>
+                        <button onclick="document.getElementById('apiKeyModal').remove()" class="text-slate-400 hover:text-slate-700 font-black">✕</button>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-6">
+                        يُحفظ المفتاح في متصفحك فقط (<b>localStorage</b>) ولا يُرفع إلى GitHub، وهو مطلوب لتشغيل صوت Gemini العربي والشرح والامتحان.
+                    </p>
+                    <input id="modalApiKeyInput" type="password" value="${escapeHtml(getApiKey())}" placeholder="AIzaSy..." class="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <div class="flex items-center justify-end gap-2">
+                        <button onclick="setApiKey(''); document.getElementById('apiKeyModal').remove(); showToast('تم مسح المفتاح المحلي');" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">مسح</button>
+                        <button onclick="saveApiKeyFromModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">حفظ وتفعيل</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            setTimeout(() => document.getElementById('modalApiKeyInput')?.focus(), 40);
+        }
+
+        function saveApiKeyFromModal() {
+            const val = (document.getElementById('modalApiKeyInput')?.value || '').trim();
+            setApiKey(val);
+            audioPrefetchCache.clear();
+            document.getElementById('apiKeyModal')?.remove();
+            showToast(val ? 'تم حفظ مفتاح API! الصوت والشرح جاهزان الآن.' : 'تم تفريغ مفتاح API.');
+        }
+
+        function saveProgress() {
+            localStorage.setItem('smartTeacherProgress_v1', JSON.stringify(userProgress));
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(box._t);
+            box._t = setTimeout(() => box.classList.add('hidden'), 3200);
+        }
+
+        /* =====================================================================
+           تسجيل الدخول وإنشاء الحساب
+           ===================================================================== */
+        function switchAuthTab(mode) {
+            authMode = mode;
+            const isReg = mode === 'register';
+            document.getElementById('registerNameField').classList.toggle('hidden', !isReg);
+            document.getElementById('authSubmitBtn').textContent = isReg ? 'إنشاء حساب جديد' : 'دخول إلى المدرس الذكي';
+            document.getElementById('tabLogin').className = !isReg
+                ? 'py-2 rounded-xl text-sm font-bold bg-white text-slate-900 shadow'
+                : 'py-2 rounded-xl text-sm font-bold text-slate-500';
+            document.getElementById('tabRegister').className = isReg
+                ? 'py-2 rounded-xl text-sm font-bold bg-white text-slate-900 shadow'
+                : 'py-2 rounded-xl text-sm font-bold text-slate-500';
+        }
+        function showGuestNameBox() {
+            const box = document.getElementById('guestNameBox');
+            box.classList.remove('hidden');
+            const input = document.getElementById('guestNameInput');
+            if (input) input.focus();
+        }
+
+        function loginAsGuest() {
+            const rawName = (document.getElementById('guestNameInput')?.value || '').trim();
+            if (!rawName) {
+                showToast('من فضلك اكتب اسمك الأول يا بطل!');
+                document.getElementById('guestNameInput')?.focus();
+                return;
+            }
+            currentUser = { name: rawName, email: 'guest@local' };
+            localStorage.setItem('smartTeacherUser_v1', JSON.stringify(currentUser));
+            enterMainApp();
+        }
+
+        function logoutUser() {
+            stopAllPlayback();
+            localStorage.removeItem('smartTeacherUser_v1');
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('authScreen').classList.remove('hidden');
+        }
+
+        function enterMainApp() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('examStudentName').value = currentUser?.name || '';
+            syncTeacherBadge();
+            onSubjectChange();
+            updateGreetingBanner();
+            updateGamificationUI();
+            renderHistory();
+            resizeCanvas();
+            initDrawingListeners();
+        }
+
+        function updateGreetingBanner() {
+            const name = currentUser?.name || 'يا بطل';
+            const subject = document.getElementById('subjectSelect').value;
+            const teacher = getTeacherForSubject(subject);
+            document.getElementById('greetingTitle').textContent = `أهلاً بك ${name} في حصتك الذكية!`;
+            document.getElementById('greetingSubtitle').textContent = `معك ${teacher} — تطوير Developer Yassin. اضغط "ابدأ الشرح" أو اسألني في الشات.`;
+            document.getElementById('welcomeGreetingBanner').classList.remove('hidden');
+        }
+
+        function dismissGreeting() {
+            document.getElementById('welcomeGreetingBanner').classList.add('hidden');
+        }
+
+        /* =====================================================================
+           المدرسون والواجهة والثيم
+           ===================================================================== */
+        function getTeacherForSubject(subject) {
+            return SUBJECT_TEACHERS[subject] || 'Developer Yassin';
+        }
+
+        function syncTeacherBadge() {
+            const grade = document.getElementById('gradeSelect').value;
+            const subject = document.getElementById('subjectSelect').value;
+            const teacher = getTeacherForSubject(subject);
+            document.getElementById('activeTeacherBadge').textContent = `المدرس: ${teacher} • ${grade} • مناهج 2027`;
+            document.getElementById('boardMeta').textContent = `${grade} • ${subject}`;
+            document.getElementById('boardTeacherCredit').textContent = `يشرحه: ${teacher}`;
+            document.getElementById('chatTeacherName').textContent = teacher;
+
+            const avatar = document.getElementById('chatAvatar');
+            const clean = teacher.replace(/^(الأستاذ|البشمهندس|البشمترجم)\s+/, '');
+            avatar.textContent = clean.charAt(0) || 'Y';
+            if (currentUser) updateGreetingBanner();
+        }
+
+        function onSubjectChange() {
+            syncTeacherBadge();
+            const subject = document.getElementById('subjectSelect').value;
+            const isTech = subject === 'التكنولوجيا والبرمجة';
+            document.getElementById('techStudioPanel').classList.toggle('hidden', !isTech);
+            if (isTech) {
+                setBoardTheme('smart');
+            }
+        }
+
+        function switchTechTab(tab) {
+            document.getElementById('techCodeView').classList.toggle('hidden', tab !== 'code');
+            document.getElementById('techPreviewView').classList.toggle('hidden', tab !== 'preview');
+            document.getElementById('techArchView').classList.toggle('hidden', tab !== 'arch');
+        }
+
+        function setBoardTheme(theme) {
+            const board = document.getElementById('boardContainer');
+            board.classList.remove('board-white', 'board-green', 'board-smart');
+            board.classList.add(`board-${theme}`);
+        }
+
+        function toggleDarkUI() {
+            document.body.classList.toggle('dark-ui');
+        }
+
+        function updateGamificationUI() {
+            const pts = userProgress.points || 0;
+            document.getElementById('pointsDisplay').textContent = `${pts} نقطة`;
+            let badge = 'مبتدئ';
+            if (pts >= 500) badge = 'أسطورة Developer Yassin';
+            else if (pts >= 250) badge = 'متفوق';
+            else if (pts >= 100) badge = 'مجتهد';
+            document.getElementById('badgeDisplay').textContent = badge;
+
+            const completed = userProgress.history.length;
+            const completedEl = document.getElementById('completedCount');
+            if (completedEl) completedEl.textContent = `${completed} مكتمل`;
+        }
+
+        /* =====================================================================
+           التحكم في الصوت والتزامن مع الكتابة
+           ===================================================================== */
+        function stopAllPlayback() {
+            audioSessionId++;
+            clearTimeout(typingTimer);
+            clearTimeout(waitTimer);
+            setWritingPenActive(false);
+            if (currentAudio) {
+                try {
+                    currentAudio.pause();
+                    currentAudio.src = '';
+                } catch {}
+                currentAudio = null;
+            }
+            if ('speechSynthesis' in window && window.speechSynthesis) {
+                try { window.speechSynthesis.cancel(); } catch {}
+            }
+        }
+
+        function setWritingPenActive(active) {
+            const pen = document.getElementById('writingPen');
+            if (!pen) return;
+            pen.classList.toggle('active', Boolean(active));
+        }
+
+        function updateWritingPenPosition(targetEl) {
+            const pen = document.getElementById('writingPen');
+            const board = document.getElementById('boardContainer');
+            const cursorEl = document.getElementById('writingCursor');
+            const el = targetEl || document.getElementById('stepContent');
+            if (!pen || !board || !el) return;
+
+            const boardRect = board.getBoundingClientRect();
+            let targetRect = null;
+
+            if (cursorEl && !cursorEl.classList.contains('hidden')) {
+                const cRect = cursorEl.getBoundingClientRect();
+                if (cRect.width > 0 || cRect.height > 0) {
+                    targetRect = cRect;
+                }
+            }
+
+            if (!targetRect) {
+                try {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    range.collapse(false);
+                    const rects = range.getClientRects();
+                    if (rects.length > 0) targetRect = rects[rects.length - 1];
+                } catch {}
+            }
+
+            if (!targetRect) {
+                targetRect = el.getBoundingClientRect();
+            }
+
+            const leftInBoard = (targetRect.left - boardRect.left) - 6;
+            const topInBoard = (targetRect.top - boardRect.top) + (targetRect.height * 0.55);
+
+            pen.style.left = `${Math.max(24, Math.min(boardRect.width - 24, leftInBoard))}px`;
+            pen.style.top = `${Math.max(36, Math.min(boardRect.height - 60, topInBoard))}px`;
+        }
+
+        function toggleTTS() {
+            ttsEnabled = !ttsEnabled;
+            document.getElementById('ttsBtn').textContent = ttsEnabled ? '🎙️ الصوت: يعمل' : '🔇 الصوت: متوقف';
+            if (!ttsEnabled) {
+                stopAllPlayback();
+                document.getElementById('audioStatusText').textContent = 'تم إيقاف الصوت';
+            } else {
+                unlockSpeechSynthesis();
+                document.getElementById('audioStatusText').textContent = 'تم تفعيل الصوت';
+            }
+        }
+
+        function togglePauseLesson() {
+            if (!isPlayingLesson && !lessonSteps.length) return;
+            isPaused = !isPaused;
+            const btn = document.getElementById('pauseBtn');
+            if (isPaused) {
+                const pausedCharIndex = document.getElementById('stepContent').textContent.length;
+                stopAllPlayback();
+                btn.textContent = '▶️ متابعة الشرح';
+                document.getElementById('audioStatusText').textContent = 'تم الإيقاف المؤقت';
+                btn.dataset.pausedCharIndex = String(pausedCharIndex);
+            } else {
+                unlockSpeechSynthesis();
+                btn.textContent = '⏸️ إيقاف مؤقت';
+                const resumeIdx = parseInt(btn.dataset.pausedCharIndex || '0', 10) || 0;
+                playStep(currentStepIndex, resumeIdx);
+            }
+        }
+
+        function triggerEraserThenStep(nextIndex) {
+            stopAllPlayback();
+            const mySession = audioSessionId;
+            const overlay = document.getElementById('eraserOverlay');
+            const sponge = overlay?.querySelector('.eraser-sponge');
+            if (overlay && sponge) {
+                sponge.style.animation = 'none';
+                void sponge.offsetWidth;
+                sponge.style.animation = '';
+                overlay.classList.add('active');
+            }
+            document.getElementById('audioStatusText').textContent = 'جاري مسح السبورة للجزء التالي...';
+            waitTimer = setTimeout(() => {
+                if (mySession !== audioSessionId || isPaused || !isPlayingLesson) return;
+                if (overlay) overlay.classList.remove('active');
+                document.getElementById('stepHeading').textContent = '';
+                document.getElementById('stepContent').textContent = '';
+                playStep(nextIndex, 0);
+            }, 1350);
+        }
+
+        async function fetchArabicTTSUrl(text, stylePrompt = 'اقرأ الشرح التالي بوضوح وهدوء كمدرس عربي:') {
+            const apiKey = getApiKey();
+            if (!apiKey) throw new Error('Missing API key');
+            const voiceName = TTS_VOICES[ttsVoiceIndex % TTS_VOICES.length];
+            const key = `${voiceName}|${stylePrompt}|${text.slice(0, 140)}`;
+            if (audioPrefetchCache.has(key)) return audioPrefetchCache.get(key);
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${apiKey}`;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: `${stylePrompt}\n${text}` }] }],
+                    generationConfig: {
+                        responseModalities: ['AUDIO'],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName }
+                            }
+                        }
+                    }
+                })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data?.error) {
+                const errMsg = data?.error?.message || `HTTP ${res.status}`;
+                const statusEl = document.getElementById('audioStatusText');
+                if (statusEl) statusEl.textContent = `تنبيه TTS: ${errMsg} — تم التحويل لصوت احتياطي`;
+                throw new Error(errMsg);
+            }
+
+            const inlineData = data?.candidates?.[0]?.content?.parts?.find(p => p?.inlineData)?.inlineData;
+            if (!inlineData?.data) throw new Error('No audio data returned');
+
+            const mimeType = (inlineData.mimeType || '').toLowerCase();
+            let audioUrl = '';
+            if (mimeType.includes('pcm') || mimeType.includes('l16')) {
+                const rateMatch = mimeType.match(/rate=(\d+)/);
+                const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+                audioUrl = pcm16ToWavBlobUrl(inlineData.data, sampleRate);
+            } else {
+                audioUrl = `data:${inlineData.mimeType || 'audio/wav'};base64,${inlineData.data}`;
+            }
+
+            audioPrefetchCache.set(key, audioUrl);
+            return audioUrl;
+        }
+
+        function sanitizeArabicForSpeech(text) {
+            return String(text || '')
+                .replace(/[«»“”"•●▪■◆★☆]/g, ' ')
+                .replace(/←|→|↔|⇒|⇐/g, ' ')
+                .replace(/[\u064B-\u065F\u0670]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function prefetchNextStepAudio(nextIndex) {
+            if (!ttsEnabled || !getApiKey()) return;
+            const nextStep = lessonSteps[nextIndex];
+            if (!nextStep) return;
+            const text = sanitizeArabicForSpeech(`${nextStep.heading}. ${nextStep.content}`).slice(0, 600);
+            if (!text) return;
+            fetchArabicTTSUrl(text, 'اشرح بالمصري الواضح بحماس وطاقة عالية كمدرس مصري متميز:').catch(() => {});
+        }
+
+        function splitTextIntoSpeechChunks(text, maxLen = 175) {
+            const clean = sanitizeArabicForSpeech(text);
+            if (!clean) return [];
+            const rawParts = clean
+                .split(/([.!؟\n؛:]+|\s+—\s+|\s+-\s+)/)
+                .reduce((acc, piece) => {
+                    if (!piece) return acc;
+                    if (/^[.!؟\n؛:]+$|^\s+[—-]\s+$/.test(piece) && acc.length) {
+                        acc[acc.length - 1] += piece;
+                    } else {
+                        acc.push(piece);
+                    }
+                    return acc;
+                }, [])
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            const chunks = [];
+            for (const part of rawParts) {
+                if (part.length <= maxLen) {
+                    chunks.push(part);
+                    continue;
+                }
+                const words = part.split(/\s+/);
+                let current = '';
+                for (const w of words) {
+                    if ((current + ' ' + w).trim().length > maxLen) {
+                        if (current.trim()) chunks.push(current.trim());
+                        current = w;
+                    } else {
+                        current = (current + ' ' + w).trim();
+                    }
+                }
+                if (current.trim()) chunks.push(current.trim());
+            }
+            return chunks;
+        }
+
+        function speakBrowserFallback(text, onStart, onEnd, mySession) {
+            const clean = sanitizeArabicForSpeech(text) || 'يلا نكمل الشرح يا بطل';
+            const totalEstMs = Math.max(4600, clean.length * 105);
+
+            // نحاول أولاً جلب الصوت البشري من Gemini TTS إذا توفر مفتاح API
+            if (ttsEnabled && getApiKey()) {
+                fetchArabicTTSUrl(clean.slice(0, 650), 'اشرح كمدرس مصري بشري طبيعي ودود وواضح:')
+                    .then(async (wavUrl) => {
+                        if (mySession !== audioSessionId || isPaused) {
+                            onEnd();
+                            return;
+                        }
+                        if (currentAudio) {
+                            try { currentAudio.pause(); } catch {}
+                        }
+                        currentAudio = new Audio(wavUrl);
+                        let durationMs = totalEstMs;
+                        currentAudio.onloadedmetadata = () => {
+                            if (currentAudio && isFinite(currentAudio.duration) && currentAudio.duration > 0) {
+                                durationMs = currentAudio.duration * 1000;
+                            }
+                        };
+                        currentAudio.onplay = () => {
+                            const statusEl = document.getElementById('audioStatusText');
+                            if (statusEl) statusEl.textContent = 'المدرس يتحدث بصوت Gemini البشري...';
+                            onStart(durationMs);
+                        };
+                        currentAudio.onended = () => {
+                            if (mySession === audioSessionId && !isPaused) onEnd();
+                        };
+                        currentAudio.onerror = () => {
+                            speakArabicProxyAudio(clean, onStart, onEnd, mySession);
+                        };
+                        await currentAudio.play().catch(() => {
+                            speakArabicProxyAudio(clean, onStart, onEnd, mySession);
+                        });
+                    })
+                    .catch(() => {
+                        speakArabicProxyAudio(clean, onStart, onEnd, mySession);
+                    });
+                return;
+            }
+
+            speakArabicProxyAudio(clean, onStart, onEnd, mySession);
+        }
+
+        async function startAILesson(overrideLesson = '') {
+            unlockSpeechSynthesis();
+            const lessonInput = document.getElementById('lessonInput');
+            const lessonName = (overrideLesson || lessonInput.value || '').trim();
+            if (!lessonName) {
+                showToast('من فضلك اكتب اسم الدرس أولاً');
+                return;
+            }
+            lessonInput.value = lessonName;
+
+            stopAllPlayback();
+            const launchSession = audioSessionId;
+            isPaused = false;
+            isPlayingLesson = true;
+
+            const grade = document.getElementById('gradeSelect').value;
+            const subject = document.getElementById('subjectSelect').value;
+            const teacher = getTeacherForSubject(subject);
+
+            document.getElementById('boardTitle').textContent = lessonName;
+            document.getElementById('boardMeta').textContent = `${grade} • ${subject}`;
+            document.getElementById('stepHeading').textContent = `أهلاً بك يا بطل!`;
+            document.getElementById('stepContent').textContent = '';
+            document.getElementById('lessonFinaleCard').classList.add('hidden');
+            document.getElementById('writingCursor').classList.remove('hidden');
+            document.getElementById('pauseBtn').textContent = '⏸️ إيقاف مؤقت';
+
+            const studentName = currentUser?.name || 'يا بطل';
+            const greetingText = `أهلاً بيك يا ${studentName}! منوّر حصتك النهارده مع ${teacher} 🎉\nجاهز نكسّر الدنيا ونفهم درس "${lessonName}" بأسهل طريقة؟ يلا بينا نبدأ على بركة الله!`;
+
+            let gIdx = 0;
+            let greetingStarted = false;
+            let greetingDone = false;
+            let greetingAudioActive = false;
+            let greetingAudioObj = null;
+            const greetingEl = document.getElementById('stepContent');
+            let greetingDurationMs = Math.max(5800, greetingText.length * 115);
+            let greetingStartTime = 0;
+
+            const startGreetingTyping = (actualDurationMs = null) => {
+                if (launchSession !== audioSessionId || greetingDone) return;
+                if (actualDurationMs && isFinite(actualDurationMs) && actualDurationMs > 0) {
+                    greetingDurationMs = actualDurationMs;
+                }
+                if (greetingStarted) return;
+                greetingStarted = true;
+                greetingStartTime = performance.now();
+                setWritingPenActive(true);
+                updateWritingPenPosition(greetingEl);
+
+                const typeGreetingChar = () => {
+                    if (launchSession !== audioSessionId || greetingDone) return;
+                    if (isPaused) {
+                        typingTimer = setTimeout(typeGreetingChar, 120);
+                        return;
+                    }
+                    if (gIdx < greetingText.length) {
+                        let allowedChars = gIdx;
+                        if (greetingAudioActive && greetingAudioObj && isFinite(greetingAudioObj.duration) && greetingAudioObj.duration > 0) {
+                            const ratio = Math.min(1, Math.max(0, greetingAudioObj.currentTime / greetingAudioObj.duration));
+                            allowedChars = Math.min(greetingText.length, Math.floor(ratio * greetingText.length) + 2);
+                        }
+                        const elapsed = performance.now() - greetingStartTime;
+                        const timeAllowed = Math.min(
+                            greetingText.length,
+                            Math.floor((elapsed / Math.max(1, greetingDurationMs)) * greetingText.length) + 1
+                        );
+                        allowedChars = Math.max(allowedChars, timeAllowed);
+
+                        if (gIdx < allowedChars) {
+                            gIdx = Math.min(greetingText.length, gIdx + 1);
+                            greetingEl.textContent = greetingText.slice(0, gIdx);
+                            updateWritingPenPosition(greetingEl);
+                        }
+                        typingTimer = setTimeout(typeGreetingChar, 38);
+                    } else {
+                        setWritingPenActive(false);
+                    }
+                };
+                typeGreetingChar();
+            };
+
+            if (ttsEnabled) {
+                const hasKey = Boolean(getApiKey());
+                await new Promise(resolve => {
+                    let done = false;
+                    const finish = () => {
+                        if (done) return;
+                        done = true;
+                        greetingDone = true;
+                        greetingAudioActive = false;
+                        setWritingPenActive(false);
+                        clearTimeout(typingTimer);
+                        clearTimeout(waitTimer);
+                        if (greetingAudioObj) {
+                            try { greetingAudioObj.pause(); } catch {}
+                        }
+                        resolve();
+                    };
+
+                    const runBrowserGreeting = () => {
+                        if (done || launchSession !== audioSessionId || isPaused) return;
+                        speakBrowserFallback(
+                            greetingText,
+                            (estMs) => startGreetingTyping(estMs),
+                            finish,
+                            launchSession
+                        );
+                    };
+
+                    if (!hasKey) {
+                        document.getElementById('audioStatusText').textContent = 'أدخل مفتاح Gemini API من زر 🔑 API لتشغيل الصوت البشري';
+                        startGreetingTyping(greetingDurationMs);
+                        waitTimer = setTimeout(finish, greetingDurationMs);
+                    } else {
+                        document.getElementById('audioStatusText').textContent = 'جاري تجهيز صوت Gemini البشري...';
+                        fetchArabicTTSUrl(greetingText, 'اشرح كمدرس مصري ودود وحماسي وواضح:')
+                            .then(async (wavUrl) => {
+                                if (done || launchSession !== audioSessionId || isPaused) return;
+                                if ('speechSynthesis' in window) {
+                                    try { window.speechSynthesis.cancel(); } catch {}
+                                }
+                                greetingAudioObj = new Audio(wavUrl);
+                                greetingAudioActive = true;
+                                greetingAudioObj.onloadedmetadata = () => {
+                                    if (greetingAudioObj && isFinite(greetingAudioObj.duration) && greetingAudioObj.duration > 0) {
+                                        greetingDurationMs = greetingAudioObj.duration * 1000;
+                                    }
+                                };
+                                greetingAudioObj.onplay = () => {
+                                    if (done || launchSession !== audioSessionId || isPaused) return;
+                                    document.getElementById('audioStatusText').textContent = 'المدرس يرحب بك بصوت Gemini البشري...';
+                                    startGreetingTyping(greetingAudioObj.duration ? greetingAudioObj.duration * 1000 : null);
+                                };
+                                greetingAudioObj.onended = finish;
+                                greetingAudioObj.onerror = () => {
+                                    greetingAudioActive = false;
+                                    startGreetingTyping(greetingDurationMs);
+                                    waitTimer = setTimeout(finish, greetingDurationMs);
+                                };
+                                await greetingAudioObj.play().catch(() => {
+                                    greetingAudioActive = false;
+                                    startGreetingTyping(greetingDurationMs);
+                                    waitTimer = setTimeout(finish, greetingDurationMs);
+                                });
+                            })
+                            .catch(() => {
+                                startGreetingTyping(greetingDurationMs);
+                                waitTimer = setTimeout(finish, greetingDurationMs);
+                            });
+                    }
+
+                    waitTimer = setTimeout(finish, greetingDurationMs + 12000);
+                });
+            } else {
+                startGreetingTyping(greetingDurationMs);
+                await new Promise(resolve => {
+                    waitTimer = setTimeout(() => {
+                        greetingDone = true;
+                        setWritingPenActive(false);
+                        clearTimeout(typingTimer);
+                        resolve();
+                    }, greetingDurationMs);
+                });
+            }
+            if (launchSession !== audioSessionId || isPaused) return;
+
+            const quickSteps = buildFallbackSteps(lessonName, teacher, grade, subject);
+            lessonSteps = quickSteps;
+            currentStepIndex = 0;
+            recordHistory(grade, subject, lessonName, teacher);
+            await playStep(0, 0);
+
+            try {
+                const apiKey = getApiKey();
+                if (!apiKey) return;
+                const prompt = `أنت ${teacher} (تطوير Developer Yassin). المطلوب شرح درس "${lessonName}" للصف "${grade}" مادة "${subject}" لمناهج 2027 باللغة العربية الفصحى المبسطة والمنظمة جداً.
+
+مهم جداً — اتبع نفس أسلوب الشرح التفصيلي الاحترافي التالي في كل قسم (وليس اختصاراً):
+1. قسّم الدرس إلى 6 إلى 8 أجزاء متسلسلة ومنظمة:
+   - أولاً: مفهوم الدرس وأركانه الأساسية + الأدوات/العناصر واستخداماتها + تنبيه مهم مع أمثلة.
+   - ثانياً: جوهر الدرس وأنواعه/أقسامه الأساسية (خصص جزءاً لكل قسم أو نوع رئيسي) واكتب داخل كل نوع:
+     • تعريفه
+     • شروطه وعلاماته التي تكشفه فوراً (مرقمة 1، 2، 3...)
+     • أمثلة وتطبيقات/إعرابها بالتفصيل
+     • مقارنة أو فرق ذهبي سريع مع النوع المشابه له
+   - ثالثاً/رابعاً: الحالات الخاصة أو القواعد المهمة أو الاستثناءات + أمثلة وإعرابها/تطبيقها.
+   - خامساً: ملخص تريكات الامتحانات (كيف تحل أي سؤال في ثوانٍ؟) + مطبات امتحانية شهيرة.
+2. استخدم النقاط (•) والأسهم (←) والترقيم (1، 2، 3) والفواصل الواضحة بين السطور حتى يظهر الشرح على السبورة بشكل أنيق ومنظم جداً.
+3. أعد النتيجة كـ JSON فقط كمصفوفة من العناصر: [{"heading":"العنوان الرئيسي","content":"الشرح التفصيلي المنظم بالسطور والنقاط"}]`;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${apiKey}`;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 14000);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    signal: controller.signal,
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        tools: [{ google_search: {} }],
+                        generationConfig: {
+                            responseMimeType: 'application/json',
+                            responseSchema: {
+                                type: 'ARRAY',
+                                items: {
+                                    type: 'OBJECT',
+                                    properties: {
+                                        heading: { type: 'STRING' },
+                                        content: { type: 'STRING' }
+                                    },
+                                    required: ['heading', 'content']
+                                }
+                            }
+                        }
+                    })
+                });
+                clearTimeout(timeoutId);
+                const json = await res.json();
+                const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+                const parsed = JSON.parse(rawText);
+                if (Array.isArray(parsed) && parsed.length && launchSession === audioSessionId) {
+                    const normalized = parsed.map(p => ({
+                        heading: String(p.heading || '').trim(),
+                        content: String(p.content || '').replace(/\r\n/g, '\n').trim()
+                    })).filter(p => p.heading || p.content);
+                    if (!normalized.length) return;
+                    lessonSteps = normalized;
+                    prefetchNextStepAudio(currentStepIndex + 1);
+                }
+            } catch {}
+        }
+
+        function buildFallbackSteps(lesson, teacher, grade, subject) {
+            return [
+                {
+                    heading: `أولاً: مفهوم ${lesson} وأركانه الأساسية`,
+                    content: `يُعدّ درس «${lesson}» من أهم دروس مادة ${subject} للصف ${grade}.\n\n• تعريفه ومفهومه: الفكرة الأساسية التي يقوم عليها الدرس ووظيفته داخل السياق.\n• أركانه الأساسية:\n  1. الركن الأول (الأساس أو الأداة أو العنصر المبتدئ).\n  2. الركن الثاني (العنصر المتأثر أو المطلوب تحديد حكمه).\n• تنبيه مهم جداً: قد يظهر في الدرس حذف أو تقدير يُفهم من المعنى دون أن يتغير الحكم الأساسي.`
+                },
+                {
+                    heading: `ثانياً: أقسام ${lesson} وأحكامه (القسم الأول)`,
+                    content: `• تعريف القسم الأول: هو الصورة الأساسية الأولى التي ينطبق عليها الشرط المباشر.\n• شروطه وعلاماته التي تكشفه فوراً:\n  1. يظهر فيه التركيب واضحاً ومتصلاً.\n  2. علامته المميزة تظهر على الكلمة أو العنصر الأساسي.\n  3. ما بعده يتمم معناه أو يوضحه.\n• أمثلة وتطبيقها بالتفصيل:\n  • مثال (1): تحليل المثال خطوة بخطوة وتحديد السبب.\n  • مثال (2): تطبيق القاعدة على حالة الجمع أو التنوع.`
+                },
+                {
+                    heading: `ثانياً (تابع): القسم الثاني والفرق الذهبي`,
+                    content: `• تعريف القسم الثاني: صورة مقابلة للقسم الأول تختلف معه في شرط واحد جوهري.\n• شروطه وعلاماته التي تكشفه فوراً:\n  1. لاحظ العلامة الفارقة (التنوين/النون/الإضافة/الشرط).\n  2. قارن بين الكلمة بمفردها وبما بعدها.\n• الفرق الذهبي السريع:\n  • القسم الأول = شرط ظاهر واضح.\n  • القسم الثاني = يختلف في العلامة والوظيفة داخل الجملة.`
+                },
+                {
+                    heading: `ثالثاً: حالات خاصة وقواعد في غاية الأهمية`,
+                    content: `في درس «${lesson}» توجد حالات خاصة تتكرر دائماً في الامتحانات:\n\n• الحالة الخاصة الأولى: عندما يظهر تركيب غير مباشر أو واسطة قبل العنصر الأساسي.\n• الحالة الخاصة الثانية: إذا تغيّر الشكل الظاهر وبقي المعنى ثابتاً.\n• تحذير امتحاني: انتبه للفروق الدقيقة بين الكلمات المتشابهة شكلاً والمختلفة حكماً.`
+                },
+                {
+                    heading: `رابعاً: ملخص تريكات الامتحانات (كيف تحل أي سؤال في ثوانٍ؟)`,
+                    content: `1. خطوات تحديد الإجابة الصحيحة:\n  • انظر أولاً إلى بنية السؤال: هل هو عنصر واحد أم أكثر؟\n  • إذا كان أكثر من عنصر ← اختبر الشرط الأول ثم العلامة.\n  • إذا كان عنصراً واحداً ← راجع نوعه وحالته الظاهرة.\n2. مطب امتحاني شهير: لا تتسرع قبل قراءة الجملة كاملة من أولها لآخرها.\n3. قاعدة المراجعة: استبعد الإجابات المخالفة للقاعدة أولاً ثم اختر الأدق.`
+                }
+            ];
+        }
+
+        async function playStep(index, startCharIndex = 0) {
+            if (!lessonSteps[index]) {
+                isPlayingLesson = false;
+                document.getElementById('writingCursor').classList.add('hidden');
+                document.getElementById('audioStatusText').textContent = 'اكتمل شرح الدرس بالكامل!';
+                userProgress.points += 50;
+                saveProgress();
+                updateGamificationUI();
+
+                const subject = document.getElementById('subjectSelect').value;
+                const teacher = getTeacherForSubject(subject);
+                const lesson = document.getElementById('lessonInput').value.trim() || 'الدرس';
+                const finaleQuote = `مبروك يا بطل! خلّصنا شرح "${lesson}" مع ${teacher}، راجع كويس وادخل امتحان الـ 20 سؤال دلوقتي وهتقفلها بإذن الله!`;
+                document.getElementById('finaleQuote').textContent = finaleQuote;
+                document.getElementById('lessonFinaleCard').classList.remove('hidden');
+
+                const endSession = audioSessionId;
+                if (ttsEnabled) {
+                    await new Promise(resolve => speakBrowserFallback(finaleQuote, () => {}, resolve, endSession));
+                }
+                return;
+            }
+
+            const mySession = ++audioSessionId;
+            currentStepIndex = index;
+            const step = lessonSteps[index];
+
+            document.getElementById('stepCounter').textContent = `جزء ${index + 1} / ${lessonSteps.length}`;
+            document.getElementById('stepHeading').textContent = step.heading;
+            const contentEl = document.getElementById('stepContent');
+            const cursorEl = document.getElementById('writingCursor');
+            const formattedContent = String(step.content || '').replace(/\r\n/g, '\n');
+            const safeStart = Math.max(0, Math.min(startCharIndex, formattedContent.length));
+            contentEl.textContent = formattedContent.slice(0, safeStart);
+            cursorEl.classList.remove('hidden');
+
+            prefetchNextStepAudio(index + 1);
+
+            const remaining = formattedContent.slice(safeStart);
+            const fullText = sanitizeArabicForSpeech(`${step.heading}. ${remaining}`);
+            let i = safeStart;
+            let typingStarted = false;
+            let stepFinished = false;
+            const perCharRef = { value: 145 };
+            let audioStartTimeMs = 0;
+            let expectedAudioDurationMs = Math.max(7000, remaining.length * 145);
+            let geminiAudioActive = false;
+
+            const startTypingLoop = () => {
+                if (typingStarted || mySession !== audioSessionId || isPaused || stepFinished) return;
+                typingStarted = true;
+                audioStartTimeMs = performance.now();
+                setWritingPenActive(true);
+                updateWritingPenPosition(contentEl);
+
+                const typeNext = () => {
+                    if (mySession !== audioSessionId || isPaused || stepFinished) return;
+                    if (i < formattedContent.length) {
+                        let nextDelay = perCharRef.value;
+
+                        const elapsed = performance.now() - audioStartTimeMs;
+                        const timeTargetChars = Math.min(
+                            formattedContent.length,
+                            Math.max(1, Math.floor((elapsed / Math.max(1, expectedAudioDurationMs)) * formattedContent.length) + 1)
+                        );
+                        let targetChars = timeTargetChars;
+
+                        if (geminiAudioActive && currentAudio && isFinite(currentAudio.duration) && currentAudio.duration > 0) {
+                            const progressRatio = Math.min(1, Math.max(0, currentAudio.currentTime / currentAudio.duration));
+                            const audioTargetChars = Math.floor(progressRatio * formattedContent.length);
+                            targetChars = Math.max(targetChars, audioTargetChars);
+                        }
+
+                        if (i < targetChars) {
+                            i = Math.min(formattedContent.length, i + 1);
+                            contentEl.textContent = formattedContent.slice(0, i);
+                            updateWritingPenPosition(contentEl);
+                            const remainingTimeMs = Math.max(600, expectedAudioDurationMs - elapsed);
+                            const remainingChars = Math.max(1, formattedContent.length - i);
+                            nextDelay = Math.max(32, Math.min(140, (remainingTimeMs * 0.9) / remainingChars));
+                        } else {
+                            nextDelay = 70;
+                        }
+                        typingTimer = setTimeout(typeNext, nextDelay);
+                    } else {
+                        cursorEl.classList.add('hidden');
+                        setWritingPenActive(false);
+                        document.getElementById('audioStatusText').textContent = geminiAudioActive ? 'جاري إكمال القراءة الصوتية...' : 'انتظار للفهم قبل المسح...';
+                    }
+                };
+                typeNext();
+            };
+
+            const finishStepAndAdvance = () => {
+                if (stepFinished || mySession !== audioSessionId || isPaused) return;
+                stepFinished = true;
+                setWritingPenActive(false);
+                clearTimeout(typingTimer);
+                clearTimeout(waitTimer);
+                cursorEl.classList.add('hidden');
+                waitTimer = setTimeout(() => {
+                    if (mySession !== audioSessionId || isPaused) return;
+                    if (index + 1 < lessonSteps.length) {
+                        triggerEraserThenStep(index + 1);
+                    } else {
+                        playStep(index + 1, 0);
+                    }
+                }, 1200);
+            };
+
+            if (!ttsEnabled) {
+                startTypingLoop();
+                const fallbackTimer = setInterval(() => {
+                    if (mySession !== audioSessionId || stepFinished) {
+                        clearInterval(fallbackTimer);
+                        return;
+                    }
+                    if (!isPaused && document.getElementById('stepContent').textContent.length >= formattedContent.length) {
+                        clearInterval(fallbackTimer);
+                        finishStepAndAdvance();
+                    }
+                }, 250);
+                return;
+            }
+            document.getElementById('audioStatusText').textContent = getApiKey()
+                ? 'جاري تجهيز صوت Gemini البشري ومزامنة القلم...'
+                : 'أدخل مفتاح Gemini API من زر 🔑 API لتشغيل الصوت البشري';
+            let upgradedToGemini = false;
+            let browserFallbackStarted = false;
+
+            const startFallbackIfNeeded = () => {
+                if (upgradedToGemini || browserFallbackStarted || mySession !== audioSessionId || isPaused || stepFinished) return;
+                browserFallbackStarted = true;
+                startTypingLoop();
+                const statusEl = document.getElementById('audioStatusText');
+                if (statusEl) statusEl.textContent = 'تعذّر تشغيل صوت Gemini البشري — راجع مفتاح API أو الحصة';
+                waitTimer = setTimeout(() => {
+                    if (mySession === audioSessionId && !isPaused && !stepFinished) {
+                        finishStepAndAdvance();
+                    }
+                }, expectedAudioDurationMs);
+            };
+
+            if (!getApiKey()) {
+                startFallbackIfNeeded();
+            } else {
+                fetchArabicTTSUrl(fullText, 'اشرح كمدرس مصري متميز بنبرة واضحة ومتنوعة ومنظمة:')
+                    .then(async (wavUrl) => {
+                        if (mySession !== audioSessionId || isPaused || stepFinished || browserFallbackStarted) return;
+                        upgradedToGemini = true;
+                        if ('speechSynthesis' in window) {
+                            try { window.speechSynthesis.cancel(); } catch {}
+                        }
+                        if (currentAudio) {
+                            try { currentAudio.pause(); } catch {}
+                        }
+                        currentAudio = new Audio(wavUrl);
+                        geminiAudioActive = true;
+                        currentAudio.onloadedmetadata = () => {
+                            if (currentAudio && isFinite(currentAudio.duration) && currentAudio.duration > 0) {
+                                expectedAudioDurationMs = currentAudio.duration * 1000;
+                                const leftChars = Math.max(formattedContent.length - i, 1);
+                                perCharRef.value = Math.max(55, Math.min(200, (currentAudio.duration * 960) / leftChars));
+                            }
+                        };
+                        currentAudio.onplay = () => {
+                            if (mySession !== audioSessionId || isPaused || stepFinished) return;
+                            document.getElementById('audioStatusText').textContent = 'المدرس يشرح الآن بصوت Gemini...';
+                            audioStartTimeMs = performance.now();
+                            if (!typingStarted) startTypingLoop();
+                        };
+                        currentAudio.onended = () => {
+                            geminiAudioActive = false;
+                            finishStepAndAdvance();
+                        };
+                        currentAudio.onerror = () => {
+                            geminiAudioActive = false;
+                            upgradedToGemini = false;
+                            startFallbackIfNeeded();
+                        };
+                        await currentAudio.play().catch(() => {
+                            geminiAudioActive = false;
+                            upgradedToGemini = false;
+                            startFallbackIfNeeded();
+                        });
+                    })
+                    .catch(() => {
+                        startFallbackIfNeeded();
+                    });
+            }
+        }
+
+        /* =====================================================================
+           الشات المباشر مع المدرس
+           ===================================================================== */
+        async function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if (!msg) return;
+            input.value = '';
+
+            const chatBox = document.getElementById('chatMessages');
+            chatBox.innerHTML += `<div class="bg-slate-900 text-white rounded-2xl p-3 font-semibold mr-6">${escapeHtml(msg)}</div>`;
+
+            if (/اشرح|شرح درس|ابدأ درس/i.test(msg)) {
+                const cleaned = msg.replace(/^(اشرح لي|اشرح|شرح درس|ابدأ درس)\s*/i, '').trim() || msg;
+                document.getElementById('lessonInput').value = cleaned;
+                chatBox.innerHTML += `<div class="bg-blue-50 text-slate-800 rounded-2xl p-3 font-semibold ml-6">حاضر! بدأت الآن في شرح "${escapeHtml(cleaned)}" على السبورة مباشرة.</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                startAILesson(cleaned);
+                return;
+            }
+
+            const subject = document.getElementById('subjectSelect').value;
+            const teacher = getTeacherForSubject(subject);
+            let reply = 'سؤال ممتاز! راجع القاعدة الأساسية وطبقها على المثال الموجود على السبورة.';
+
+            try {
+                const apiKey = getApiKey();
+                if (!apiKey) {
+                    chatBox.innerHTML += `<div class="bg-amber-50 text-amber-900 rounded-2xl p-3 font-semibold ml-6">أدخل مفتاح Gemini API أولاً من نافذة الإعدادات أو افتح الشرح لربطه محلياً في متصفحك.</div>`;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                    return;
+                }
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${apiKey}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: `أنت ${teacher} (تطوير Developer Yassin). أجب بإيجاز ووضوح باللغة العربية.` }] },
+                        contents: [{ parts: [{ text: msg }] }]
+                    })
+                });
+                const data = await res.json();
+                reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || reply;
+            } catch {}
+
+            chatBox.innerHTML += `<div class="bg-blue-50 text-slate-800 rounded-2xl p-3 font-semibold ml-6">${escapeHtml(reply)}</div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        /* =====================================================================
+           ورقة الامتحان الكاملة (20 سؤالاً) وحركة الكاميرا
+           ===================================================================== */
+        async function openQuizPaper() {
+            const lesson = document.getElementById('lessonInput').value.trim() || 'الدرس الحالي';
+            const subject = document.getElementById('subjectSelect').value;
+            const grade = document.getElementById('gradeSelect').value;
+
+            document.getElementById('examSubjectTitle').textContent = `امتحان ${subject} — ${lesson} (${grade})`;
+            document.getElementById('examScoreBadge').textContent = 'لم يُصحح بعد';
+            document.getElementById('examCorrectionReport').classList.add('hidden');
+            document.getElementById('examMistakesList').innerHTML = '';
+            document.getElementById('quizModal').classList.remove('hidden');
+
+            const paper = document.getElementById('examPaper');
+            paper.classList.remove('exam-camera-questions');
+            paper.classList.add('exam-camera-name');
+            document.getElementById('quizCameraStatus').textContent = 'جاري إعداد 20 سؤالاً حقيقياً من المنهج...';
+            document.getElementById('examNameBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('examQuestionsContainer').innerHTML = `
+                <div class="p-6 text-center font-bold text-slate-700 bg-white/80 rounded-2xl border border-slate-300">
+                    ⏳ جاري توليد 20 سؤال اختيار من متعدد بإجابات حقيقية عن درس "${escapeHtml(lesson)}"...
+                </div>
+            `;
+
+            currentQuizQuestions = await generate20Questions(grade, subject, lesson);
+            if (!currentQuizQuestions.length) {
+                document.getElementById('quizCameraStatus').textContent = 'تعذّر توليد الأسئلة الآن، اضغط زر إعادة المحاولة.';
+                document.getElementById('examQuestionsContainer').innerHTML = `
+                    <div class="p-6 text-center space-y-3 bg-rose-50 rounded-2xl border border-rose-300">
+                        <p class="font-black text-rose-700">تعذّر الاتصال بالذكاء الاصطناعي لتوليد أسئلة الامتحان الآن.</p>
+                        <button onclick="openQuizPaper()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">
+                            🔄 إعادة محاولة توليد الـ 20 سؤال
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+            document.getElementById('quizCameraStatus').textContent = 'الكاميرا تتجه إلى خانة اسم الطالب...';
+            renderExamQuestions();
+        }
+
+        async function generate20Questions(grade, subject, lesson) {
+            try {
+                const apiKey = getApiKey();
+                if (!apiKey) return [];
+                const prompt = `أنت واضع امتحانات محترف لمناهج مصر 2027. أنشئ 20 سؤال اختيار من متعدد حقيقياً ودقيقاً باللغة العربية عن درس "${lesson}" في مادة "${subject}" للصف "${grade}".
+شروط مهمة جداً:
+1. كل سؤال يجب أن يكون علمياً/منهجياً وحقيقياً ومختلفاً عن غيره.
+2. الاختيارات الأربعة يجب أن تكون إجابات حقيقية ومقنعة ومنطقية (ممنوع تماماً كتابة "الاختيار الأول" أو "الاختيار الصحيح" أو أي نصوص وهمية).
+3. نوّع رقم الإجابة الصحيحة (answer) عشوائياً بين 0 و 1 و 2 و 3.`;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${apiKey}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseMimeType: 'application/json',
+                            responseSchema: {
+                                type: 'ARRAY',
+                                items: {
+                                    type: 'OBJECT',
+                                    properties: {
+                                        q: { type: 'STRING' },
+                                        options: {
+                                            type: 'ARRAY',
+                                            items: { type: 'STRING' }
+                                        },
+                                        answer: { type: 'INTEGER' }
+                                    },
+                                    required: ['q', 'options', 'answer']
+                                }
+                            }
+                        }
+                    })
+                });
+                const json = await res.json();
+                const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+                const arr = JSON.parse(rawText);
+                if (Array.isArray(arr) && arr.length) {
+                    const cleaned = arr
+                        .filter(item =>
+                            item &&
+                            typeof item.q === 'string' &&
+                            Array.isArray(item.options) &&
+                            item.options.length >= 2
+                        )
+                        .map(item => ({
+                            q: item.q.trim(),
+                            options: item.options.slice(0, 4).map(o => String(o).trim()),
+                            answer: Math.max(0, Math.min(3, Number(item.answer) || 0))
+                        }));
+                    if (cleaned.length) return cleaned.slice(0, 20);
+                }
+            } catch {}
+
+            return [];
+        }
+
+        function renderExamQuestions() {
+            const container = document.getElementById('examQuestionsContainer');
+            container.innerHTML = currentQuizQuestions.map((item, idx) => `
+                <div id="qBox_${idx}" class="p-3 rounded-xl transition">
+                    <p class="font-black text-sm sm:text-base text-slate-900 mb-2">${idx + 1}. ${escapeHtml(item.q)}</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${item.options.map((opt, oIdx) => `
+                            <label class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-800 cursor-pointer bg-white/80 px-3 py-2 rounded-lg border border-slate-300">
+                                <input type="radio" name="q_${idx}" value="${oIdx}" />
+                                <span>${escapeHtml(opt)}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function focusExamQuestions() {
+            const studentName = document.getElementById('examStudentName').value.trim();
+            if (!studentName) {
+                showToast('اكتب اسم الطالب أولاً لتنتقل الكاميرا للأسئلة.');
+                return;
+            }
+            const paper = document.getElementById('examPaper');
+            paper.classList.remove('exam-camera-name');
+            paper.classList.add('exam-camera-questions');
+            document.getElementById('quizCameraStatus').textContent = `الكاميرا تتجول في ورقة الأسئلة للطالب: ${studentName}`;
+
+            let i = 0;
+            const firstBox = document.getElementById('qBox_0');
+            if (firstBox) {
+                firstBox.classList.add('question-focus');
+                firstBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            const tour = setInterval(() => {
+                document.querySelectorAll('.question-focus').forEach(el => el.classList.remove('question-focus'));
+                i++;
+                if (i >= currentQuizQuestions.length) {
+                    clearInterval(tour);
+                    return;
+                }
+                const el = document.getElementById(`qBox_${i}`);
+                if (el) {
+                    el.classList.add('question-focus');
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 900);
+        }
+
+        function submitQuizPaper() {
+            let correct = 0;
+            const mistakes = [];
+
+            currentQuizQuestions.forEach((item, idx) => {
+                const box = document.getElementById(`qBox_${idx}`);
+                const checked = document.querySelector(`input[name="q_${idx}"]:checked`);
+                const chosenIdx = checked ? Number(checked.value) : -1;
+                const isRight = chosenIdx === item.answer;
+
+                if (box) {
+                    box.classList.remove('border-emerald-500', 'bg-emerald-50/90', 'border-rose-500', 'bg-rose-50/90');
+                    box.classList.add('border', isRight ? 'border-emerald-500' : 'border-rose-500', isRight ? 'bg-emerald-50/90' : 'bg-rose-50/90');
+                }
+
+                if (isRight) {
+                    correct++;
+                } else {
+                    const userAnsText = chosenIdx >= 0 ? (item.options[chosenIdx] || 'اختيار غير معروف') : 'لم تجب على هذا السؤال';
+                    const rightAnsText = item.options[item.answer] || 'غير متاح';
+                    mistakes.push({
+                        num: idx + 1,
+                        question: item.q,
+                        userAnsText,
+                        rightAnsText,
+                        reason: chosenIdx >= 0
+                            ? `اخترت "${userAnsText}"، والصحيح هو "${rightAnsText}" لأنها الإجابة المطابقة لقاعدة الدرس.`
+                            : `تركت السؤال بدون إجابة، والإجابة الصحيحة هي "${rightAnsText}".`
+                    });
+                }
+            });
+
+            const scoreText = `${correct} / 20`;
+            document.getElementById('examScoreBadge').textContent = scoreText;
+            userProgress.points += correct * 10;
+
+            const lesson = document.getElementById('lessonInput').value.trim();
+            const entry = userProgress.history.find(h => h.lesson === lesson);
+            if (entry) entry.score = scoreText;
+
+            saveProgress();
+            updateGamificationUI();
+            renderHistory();
+
+            const reportEl = document.getElementById('examCorrectionReport');
+            const summaryEl = document.getElementById('examErrorsSummary');
+            const mistakesListEl = document.getElementById('examMistakesList');
+            reportEl.classList.remove('hidden');
+
+            if (!mistakes.length) {
+                summaryEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700';
+                summaryEl.textContent = 'قفّلت الامتحان! 0 أخطاء';
+                mistakesListEl.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold text-sm">ممتاز يا بطل! كل إجاباتك صحيحة 100%.</div>`;
+            } else {
+                summaryEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-rose-100 text-rose-700';
+                summaryEl.textContent = `عدد الأخطاء: ${mistakes.length}`;
+                mistakesListEl.innerHTML = mistakes.map(m => `
+                    <div class="p-4 rounded-2xl bg-rose-50/80 border border-rose-200 space-y-1.5 text-xs sm:text-sm">
+                        <p class="font-black text-slate-900">سؤال ${m.num}: ${escapeHtml(m.question)}</p>
+                        <p class="font-bold text-rose-700">❌ إجابتك: ${escapeHtml(m.userAnsText)}</p>
+                        <p class="font-bold text-emerald-700">✅ الإجابة الصحيحة: ${escapeHtml(m.rightAnsText)}</p>
+                        <p class="text-slate-700 font-semibold">💡 السبب: ${escapeHtml(m.reason)}</p>
+                    </div>
+                `).join('');
+            }
+
+            reportEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast(`تم التصحيح! درجتك ${scoreText} (+${correct * 10} نقطة)`);
+        }
+
+        function closeQuizPaper() {
+            document.getElementById('quizModal').classList.add('hidden');
+        }
+
+        /* =====================================================================
+           القلم الحر على السبورة
+           ===================================================================== */
+        function resizeCanvas() {
+            const canvas = document.getElementById('drawCanvas');
+            const parent = document.getElementById('boardContainer');
+            if (!canvas || !parent) return;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+        }
+
+        function initDrawingListeners() {
+            const canvas = document.getElementById('drawCanvas');
+            const ctx = canvas.getContext('2d');
+            const getPos = e => {
+                const rect = canvas.getBoundingClientRect();
+                const t = e.touches?.[0] || e;
+                return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+            };
+            const start = e => {
+                if (!drawMode) return;
+                isDrawing = true;
+                const p = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+            };
+            const move = e => {
+                if (!drawMode || !isDrawing) return;
+                const p = getPos(e);
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+            };
+            const end = () => { isDrawing = false; };
+
+            canvas.onmousedown = start;
+            canvas.onmousemove = move;
+            window.onmouseup = end;
+            canvas.ontouchstart = start;
+            canvas.ontouchmove = move;
+            window.ontouchend = end;
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function toggleDrawMode() {
+            drawMode = !drawMode;
+            const canvas = document.getElementById('drawCanvas');
+            canvas.style.pointerEvents = drawMode ? 'auto' : 'none';
+            document.getElementById('drawModeBtn').classList.toggle('bg-rose-600', drawMode);
+            document.getElementById('drawModeBtn').classList.toggle('text-white', drawMode);
+            showToast(drawMode ? 'تم تفعيل القلم الحر على السبورة' : 'تم إيقاف القلم الحر');
+        }
+
+        function clearDrawCanvas() {
+            const canvas = document.getElementById('drawCanvas');
+            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        /* =====================================================================
+           السجل والبحث والتصدير والمشاركة
+           ===================================================================== */
+        function recordHistory(grade, subject, lesson, teacher) {
+            userProgress.history = userProgress.history.filter(h => !(h.grade === grade && h.subject === subject && h.lesson === lesson));
+            userProgress.history.unshift({
+                grade, subject, lesson, teacher,
+                score: '—',
+                date: new Date().toLocaleDateString('ar-EG')
+            });
+            saveProgress();
+            updateGamificationUI();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const searchEl = document.getElementById('historySearchInput');
+            const list = document.getElementById('historyList');
+            if (!list) return;
+            const q = (searchEl?.value || '').trim().toLowerCase();
+            const items = userProgress.history.filter(h =>
+                !q || h.lesson.toLowerCase().includes(q) || h.subject.toLowerCase().includes(q) || h.grade.toLowerCase().includes(q)
+            );
+            if (!items.length) {
+                list.innerHTML = '<p class="text-slate-400 text-center py-4">لا توجد دروس مسجلة بعد.</p>';
+                return;
+            }
+            list.innerHTML = items.map(h => `
+                <div onclick="openHistoryLesson('${escapeHtml(h.grade)}','${escapeHtml(h.subject)}','${escapeHtml(h.lesson)}')" class="p-3 rounded-2xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
+                    <div class="flex items-center justify-between font-bold">
+                        <span>${escapeHtml(h.lesson)}</span>
+                        <span class="text-emerald-600">${escapeHtml(h.score)}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">${escapeHtml(h.grade)} • ${escapeHtml(h.subject)} • ${escapeHtml(h.date)}</p>
+                </div>
+            `).join('');
+        }
+
+        function openHistoryLesson(grade, subject, lesson) {
+            document.getElementById('gradeSelect').value = grade;
+            document.getElementById('subjectSelect').value = subject;
+            document.getElementById('lessonInput').value = lesson;
+            onSubjectChange();
+            startAILesson(lesson);
+        }
+
+        function exportBoardImage() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200;
+            canvas.height = 680;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 34px Cairo, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(document.getElementById('boardTitle').textContent, 1140, 80);
+            ctx.font = 'bold 26px Cairo, sans-serif';
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillText(document.getElementById('stepHeading').textContent, 1140, 145);
+
+            const lines = (document.getElementById('stepContent').textContent || '').split('\n');
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '24px Cairo, sans-serif';
+            let y = 210;
+            lines.forEach(line => {
+                for (let pos = 0; pos < line.length; pos += 75) {
+                    if (y > 640) break;
+                    ctx.fillText(line.slice(pos, pos + 75), 1140, y);
+                    y += 38;
+                }
+            });
+
+            const link = document.createElement('a');
+            link.download = 'smart-teacher-board.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('تم تصدير صورة السبورة بنجاح');
+        }
+
+        function exportBoardPDF() {
+            window.print();
+        }
+
+        function shareLessonLink() {
+            const params = new URLSearchParams({
+                grade: document.getElementById('gradeSelect').value,
+                subject: document.getElementById('subjectSelect').value,
+                lesson: document.getElementById('lessonInput').value
+            });
+            const shareUrl = `${location.origin}${location.pathname}?${params.toString()}`;
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('تم نسخ رابط الدرس للمشاركة!');
+        }
+
+        /* =====================================================================
+           التهيئة عند التحميل
+           ===================================================================== */
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(location.search);
+            if (params.get('grade')) document.getElementById('gradeSelect').value = params.get('grade');
+            if (params.get('subject')) document.getElementById('subjectSelect').value = params.get('subject');
+            if (params.get('lesson')) document.getElementById('lessonInput').value = params.get('lesson');
+
+            const savedUser = localStorage.getItem('smartTeacherUser_v1');
+            if (savedUser) {
+                try {
+                    currentUser = JSON.parse(savedUser);
+                    enterMainApp();
+                } catch {}
+            }
+        });
+    </script>
+</body>
+</html>
